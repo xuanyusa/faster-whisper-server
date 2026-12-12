@@ -16,6 +16,7 @@ class ModelConfig:
     model_options: Dict[str, Any]
     transcribe_options: Dict[str, Any]
     translate_options: Dict[str, Any]
+    pre_download: bool = True
 
 
 def _normalize_options(value: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -34,12 +35,21 @@ def _normalize_batch_size(value: Any, *, default: int = 1) -> int:
     return batch_size
 
 
+def _normalize_bool(value: Any, *, default: bool = True) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    raise ValueError("pre_download must be a boolean")
+
+
 def load_config(path: str) -> List[ModelConfig]:
     with open(path, "r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle) or {}
 
     default_batch_size = _normalize_batch_size(data.get("batch_size"), default=1)
     default_model_options = _normalize_options(data.get("model_options"))
+    default_pre_download = _normalize_bool(data.get("pre_download"))
 
     models = data.get("models")
     if not isinstance(models, list) or not models:
@@ -56,6 +66,9 @@ def load_config(path: str) -> List[ModelConfig]:
         batch_size = _normalize_batch_size(
             item.get("batch_size"), default=default_batch_size
         )
+        pre_download = _normalize_bool(
+            item.get("pre_download"), default=default_pre_download
+        )
         model_options = dict(default_model_options)
         model_options.update(_normalize_options(item.get("model_options")))
         configs.append(
@@ -66,6 +79,7 @@ def load_config(path: str) -> List[ModelConfig]:
                 model_options=model_options,
                 transcribe_options=_normalize_options(item.get("transcribe_options")),
                 translate_options=_normalize_options(item.get("translate_options")),
+                pre_download=pre_download,
             )
         )
 

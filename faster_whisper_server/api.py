@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
@@ -21,14 +22,22 @@ from .models import (
     get_transcriber_for_request,
     initialize_from_env,
     list_models,
+    model_status,
+    start_predownload,
 )
 
 _SUPPORTED_RESPONSE_FORMATS = {"json", "text", "verbose_json", "srt", "vtt"}
+
+logger = logging.getLogger("faster-whisper-server")
 
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI):
     initialize_from_env()
+    try:
+        start_predownload()
+    except Exception:  # never block server startup on pre-download bookkeeping
+        logger.exception("Pre-download setup failed; continuing without it.")
     yield
 
 
@@ -109,11 +118,13 @@ def retrieve_model(model_id: str) -> ModelObject:
                 }
             },
         )
-    return _model_object(model_id)
+    return ModelObject(
+        id=model_id, created=_SERVER_START_TIME, status=model_status(model_id)
+    )
 
 
 @app.post("/v1/audio/transcriptions")
-async def transcriptions(
+def transcriptions(
     file: UploadFile = File(...),
     model: Optional[str] = Form(None),
     model_name: Optional[str] = Form(None),
@@ -142,8 +153,8 @@ async def transcriptions(
             },
         )
 
-    await file.seek(0)
     audio_input = file.file
+    audio_input.seek(0)
 
     options = _merge_options(
         base_options,
@@ -204,7 +215,7 @@ async def transcriptions(
 
 
 @app.post("/v1/audio/translations")
-async def translations(
+def translations(
     file: UploadFile = File(...),
     model: Optional[str] = Form(None),
     model_name: Optional[str] = Form(None),
@@ -232,8 +243,8 @@ async def translations(
             },
         )
 
-    await file.seek(0)
     audio_input = file.file
+    audio_input.seek(0)
 
     options = _merge_options(
         base_options,
