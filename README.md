@@ -43,7 +43,7 @@ pip install --pre \
 ### For development
 
 ```bash
-git clone https://github.com/andyjjrt/faster-whisper-server.git
+git clone https://github.com/xuanyusa/faster-whisper-server.git
 cd faster-whisper-server
 uv pip install -e ".[dev]"
 ```
@@ -90,6 +90,13 @@ models:
 
 ## API usage
 
+List available models:
+
+```bash
+curl "http://localhost:8000/v1/models"
+curl "http://localhost:8000/v1/models/whisper-1"
+```
+
 Transcription:
 
 ```bash
@@ -98,6 +105,11 @@ curl -X POST "http://localhost:8000/v1/audio/transcriptions" \
 	-F "model=whisper-1" \
 	-F "response_format=json"
 ```
+
+The model is selected with the OpenAI-style `model` field; the legacy
+`model_name` field is still accepted as an alias. Supported
+`response_format` values: `json` (default), `text`, `verbose_json`, `srt`,
+and `vtt`.
 
 Translation:
 
@@ -118,5 +130,8 @@ curl "http://localhost:8000/health"
 
 - When running with a config file, the request `model` must match a config
 	`name` entry.
+- `av` is pinned to `>=12,<19`: faster-whisper 1.2.x passes
+	`metadata_errors` to `av.open()`, which newer `av` releases removed.
+	Without the pin, every transcription request fails with a `TypeError`.
 - `--log-level` controls only the `faster-whisper-server` logger and defaults
 	to `warning`.

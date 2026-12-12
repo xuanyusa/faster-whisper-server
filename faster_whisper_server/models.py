@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
 from faster_whisper import WhisperModel
 from faster_whisper.transcribe import BatchedInferencePipeline
@@ -100,7 +100,7 @@ def _load_model(key: str, model_path: str) -> WhisperModel:
 def get_transcriber_for_request(
     request_model: Optional[str],
     task: str,
-) -> Tuple[BatchedInferencePipeline, Dict[str, Any], int]:
+) -> Tuple[Union[WhisperModel, BatchedInferencePipeline], Dict[str, Any], int]:
     """Return a transcriber, its base options, and the effective batch size.
 
     Batch size is configured via CLI/env (single-model mode) or YAML config
@@ -159,6 +159,15 @@ def get_model_for_request(
     return model, {}
 
 
+def list_models() -> list[str]:
+    """Return the model IDs available on this server."""
+    if _config_mode:
+        return list(_model_configs.keys())
+    if _default_model_path is None:
+        return []
+    return [_default_model_path]
+
+
 def initialize_from_env() -> None:
     config_path = os.getenv("FWS_CONFIG_PATH")
     model_path = os.getenv("FWS_MODEL_NAME")
@@ -181,6 +190,18 @@ class WhisperSegment(BaseModel):
     avg_logprob: Optional[float] = None
     compression_ratio: Optional[float] = None
     no_speech_prob: Optional[float] = None
+
+
+class ModelObject(BaseModel):
+    id: str
+    object: Literal["model"] = "model"
+    created: int
+    owned_by: str = "faster-whisper-server"
+
+
+class ModelList(BaseModel):
+    object: Literal["list"] = "list"
+    data: list[ModelObject]
 
 
 class AudioJsonResponse(BaseModel):
